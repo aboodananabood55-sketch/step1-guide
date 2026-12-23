@@ -220,3 +220,7 @@ figcaption .src{display:block;opacity:.7;font-size:.82em}
 .doc figure:not(.wide):not(.dr)>img{max-height:340px;width:auto;max-width:100%}.gal figure>img{width:100%!important;max-height:210px!important}
 
 #gate{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:var(--bg,#f3f0f6);padding:20px;text-align:center}#gate>div{max-width:420px}.locked .top nav,.locked #bk{visibility:hidden}
+
+/* labelled pictures: large enough to read the labels */
+figure.lab{max-width:760px}figure.lab:not(.wide):not(.dr)>img{max-height:560px;width:auto;max-width:100%}
+.gal:has(>figure:only-child){display:block}.gal>figure:only-child>img{width:auto!important;max-width:100%}

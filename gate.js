@@ -1,27 +1,38 @@
 window.S1FB={apiKey:'AIzaSyDmS-2Ltph7x97ARVekyCkM_7wEm4NSQ-g',authDomain:'step1-guide.firebaseapp.com',projectId:'step1-guide',storageBucket:'step1-guide.firebasestorage.app',messagingSenderId:'789657753844',appId:'1:789657753844:web:672adf82f4101ee8e426a1'};
-/* Private site. Everything readable is encrypted for one key pair. The pair is made in the owner's browser at the first sign-in; the private half stays in a database that answers only the owner's Google account. */
+/* The lessons are kept as plain text in the owner's own account, next to the progress. No encryption and no keys: sign in with Google once on a device, and it stays open.
+   Cloud: users/{uid}/img/s1c-index {d: {v, idx, ch:{id:{v,n,old}}}} · users/{uid}/img/s1c-{id}-{v}-{i} {d: part of the chapter}. A copy stays on the device, so it opens fast and without a connection. */
 (function(){'use strict';
-const V=(document.currentScript.src.split('v=')[1]||''),KK='s1-key',$=s=>document.querySelector(s);let auth,db,ready=null;
+const $=s=>document.querySelector(s),PRE='s1c-',PART=600000;let auth,db,ready=null,R=null,opened=false,busy=false;
 const js=u=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=u;s.onload=ok;s.onerror=no;document.head.appendChild(s);});
 const boot=()=>ready=ready||(async()=>{const b='https://www.gstatic.com/firebasejs/10.12.2/firebase-';await js(b+'app-compat.js');await Promise.all([js(b+'auth-compat.js'),js(b+'firestore-compat.js')]);firebase.initializeApp(window.S1FB);auth=firebase.auth();db=firebase.firestore();})().catch(e=>{ready=null;throw e;});
-const un=b=>Uint8Array.from(atob(b),c=>c.charCodeAt(0));let K=null,T='';
-async function open_(name){const r=await fetch(name+'?k='+T);if(!r.ok)throw Error('net');const b=await r.arrayBuffer();const p=await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},K,b.slice(12)).catch(()=>{throw new Busy();});const s=new Blob([p]).stream().pipeThrough(new DecompressionStream('gzip'));return JSON.parse(await new Response(s).text());}
-const RSA={name:'RSA-OAEP',hash:'SHA-256'};class Wait extends Error{}
-/* The new key is out, but the new files are not everywhere yet. Never drop the saved key for this. */
-class Busy extends Error{}
-const setKey=async k=>{const pr=await crypto.subtle.importKey('jwk',JSON.parse(k),RSA,false,['decrypt']);const r=await fetch('c/key.json?t='+Date.now(),{cache:'no-store'});if(r.status===404)throw new Wait();if(!r.ok)throw Error('net');const w=(await r.json()).w;T=w.replace(/\W/g,'').slice(0,16);K=await crypto.subtle.importKey('raw',await crypto.subtle.decrypt(RSA,pr,un(w)),'AES-GCM',false,['decrypt']);};
-async function start(k){try{await setKey(k);}catch(e){if(e instanceof Wait){try{localStorage.setItem(KK,k);}catch(x){}waiting(k);return;}throw e;}let idx;try{idx=await open_('c/index.bin');}catch(e){if(e instanceof Busy){try{localStorage.setItem(KK,k);}catch(x){}waiting(k,1);return;}throw e;}try{localStorage.setItem(KK,k);}catch(e){}const g=$('#gate');if(g)g.remove();document.documentElement.classList.remove('locked');OGL.fetchCh=async id=>OGL.add(await open_('c/'+id+'.bin'));OGL.index(idx);boot().then(()=>dispatchEvent(new Event('s1-auth'))).catch(()=>{});}
-function gate(msg,held){let g=$('#gate');if(!g){g=document.createElement('div');g.id='gate';document.body.appendChild(g);}g.innerHTML='<div><h1>Private</h1><p>This is a personal study site. Only its owner can open it.</p><p id="gm" role="status"></p><button class="btn" id="gb" type="button">Continue with Google</button></div>';$('#gm').textContent=msg||'';$('#gb').onclick=go;boot().then(()=>{if(held)return;const off=auth.onAuthStateChanged(u=>{off();if(u&&$('#gb'))enter();});}).catch(()=>{$('#gm').textContent='Sign-in could not load. Check your connection.';});}
-function waiting(k,up){gate(up?'An update is being published. This page will open by itself in a minute.':'You are signed in. The content is being prepared, and this page will open by itself.',1);const b=$('#gb');if(b)b.remove();setTimeout(()=>start(k).catch(()=>waiting(k,up)),15000);}
-async function getKey(){const r=db.collection('keys').doc('main'),s=await r.get();if(s.exists)return s.data().k;
- const p=await crypto.subtle.generateKey({...RSA,modulusLength:3072,publicExponent:new Uint8Array([1,0,1])},true,['encrypt','decrypt']),x=async k=>JSON.stringify(await crypto.subtle.exportKey('jwk',k)),k=await x(p.privateKey),b=db.batch();
- b.set(r,{k});b.set(db.collection('pub').doc('main'),{k:await x(p.publicKey)});await b.commit();return k;}
-async function go(){const m=t=>{$('#gm').textContent=t;};if(!auth){m('One moment, still loading. Try again.');return;}
- try{const p=new firebase.auth.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});await auth.signInWithPopup(p);}catch(e){m({'auth/popup-closed-by-user':'The Google window was closed.','auth/cancelled-popup-request':'The Google window was closed.','auth/popup-blocked':'The browser blocked the Google window. Allow pop-ups for this site, then try again.','auth/network-request-failed':'No connection.','auth/unauthorized-domain':'This address is not allowed to sign in yet.'}[e.code]||'Sign-in did not work. Try again in Chrome.');return;}
- return enter();}
-let busy=0;
-async function enter(){if(busy)return;busy=1;try{await enter_();}finally{busy=0;}}
-async function enter_(){const m=t=>{const e=$('#gm');if(e)e.textContent=t;};m('Opening…');let k;try{k=await getKey();}catch(e){const d=e.code==='permission-denied';if(d)await auth.signOut();m(d?'This account is not the owner of the site.':'Could not reach the database. Try again.');return;}
- try{await start(k);}catch(e){m('The content did not load. Check your connection and try again.');}}
-window.S1={start:async()=>{let k;try{k=localStorage.getItem(KK);}catch(e){}if(!k){gate();return;}try{await start(k);}catch(e){if(e.name==='OperationError'||e.name==='DataError'){try{localStorage.removeItem(KK);}catch(x){}gate('Please sign in again.');}else{gate('The content did not load. Check your connection, then reload the page.');}}},boot,get auth(){return auth;},get db(){return db;},lock(){try{localStorage.removeItem(KK);}catch(e){}}};
+/* ---- the copy on this device ---- */
+const idb=()=>new Promise((ok,no)=>{const r=indexedDB.open('s1-lessons',1);r.onupgradeneeded=()=>r.result.createObjectStore('c');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);});
+const tx=async(m,f)=>{const d=await idb();try{return await new Promise((ok,no)=>{const t=d.transaction('c',m),r=f(t.objectStore('c'));t.oncomplete=()=>ok(r&&r.result);t.onerror=t.onabort=()=>no(t.error);});}finally{d.close();}};
+const get=k=>tx('readonly',s=>s.get(k)).catch(()=>null),put=(k,v)=>tx('readwrite',s=>s.put(v,k)).catch(()=>{});
+/* ---- the copy in the account ---- */
+const box=()=>db.collection('users').doc(auth.currentUser.uid).collection('img');
+const user=()=>new Promise(ok=>{const off=auth.onAuthStateChanged(u=>{off();ok(u);});});
+async function remote(){const s=await box().doc(PRE+'index').get({source:'server'});return s.exists?JSON.parse(s.data().d):null;}
+async function chapter(id){const m=R.ch[id],c=await get('ch-'+id);if(c&&c.v===m.v)return c.d;await boot();if(!auth.currentUser&&!await user())throw Error('signed out');
+ const p=await Promise.all([...Array(m.n).keys()].map(i=>box().doc(PRE+id+'-'+m.v+'-'+i).get()));if(p.some(x=>!x.exists))throw Error('missing part');const d=JSON.parse(p.map(x=>x.data().d).join(''));put('ch-'+id,{v:m.v,d});return d;}
+function open_(r){R=r;opened=true;const g=$('#gate');if(g)g.remove();document.documentElement.classList.remove('locked');OGL.fetchCh=async id=>OGL.add(await chapter(id));OGL.index(r.idx);dispatchEvent(new Event('s1-auth'));}
+/* ---- the sign-in page ---- */
+const say=t=>{const e=$('#gm');if(e)e.textContent=t;};
+function gate(msg){let g=$('#gate');if(!g){g=document.createElement('div');g.id='gate';document.body.appendChild(g);}g.innerHTML='<div><h1>Step 1</h1><p>Sign in with your Google account. You do this once on each device, then it stays open.</p><p id="gm" role="status"></p><button class="btn" id="gb" type="button">Continue with Google</button></div>';say(msg||'');$('#gb').onclick=go;}
+const ERR={'auth/popup-closed-by-user':'The Google window was closed.','auth/cancelled-popup-request':'The Google window was closed.','auth/popup-blocked':'The browser blocked the Google window. Allow pop-ups for this site, then try again.','auth/network-request-failed':'No connection.','auth/unauthorized-domain':'This address is not allowed to sign in yet.'};
+async function go(){if(busy)return;if(!auth){say('One moment, still loading. Try again.');boot().catch(()=>{});return;}busy=true;
+ try{const p=new firebase.auth.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});try{await auth.signInWithPopup(p);}catch(e){say(ERR[e.code]||'Sign-in did not work. Try again in Chrome.');return;}await enter();}finally{busy=false;}}
+async function enter(){say('Opening…');let r;try{r=await remote();}catch(e){if(e.code!=='permission-denied'){say('Could not reach your account. Check your connection, then try again.');return;}r=null;}
+ if(!r){const m=auth.currentUser.email;await auth.signOut();say('There are no lessons in '+m+'. Choose the account that owns this site.');return;}put('index',r);open_(r);}
+async function start(){let c=await get('index');try{localStorage.removeItem('s1-key');}catch(e){}
+ if(c){open_(c);}else gate('Opening…');
+ try{await boot();const u=await user();if(!opened){if(u)await enter();else say('');return;}
+  if(u){const r=await remote();if(r&&r.v!==R.v){await put('index',r);if(!$('.doc'))location.reload();else OGL.toast('The lessons were updated. Reload the page to see them.');}}}
+ catch(e){if(!opened)say('Sign-in could not load. Check your connection, then reload the page.');}}
+/* ---- used when a chapter is added or changed: parts first, the list last, so a reader never meets half a chapter ---- */
+async function publish(meta,d){await boot();const r=await remote()||{idx:[],ch:{}},v=Date.now(),t=JSON.stringify(d),n=Math.ceil(t.length/PART),was=r.ch[d.id];
+ for(let i=0;i<n;i++)await box().doc(PRE+d.id+'-'+v+'-'+i).set({d:t.slice(i*PART,(i+1)*PART)});
+ const k=r.idx.findIndex(x=>x.id===d.id);if(k<0)r.idx.push(meta);else r.idx[k]=meta;r.ch[d.id]={v,n,old:was?{v:was.v,n:was.n}:null};r.v=v;await box().doc(PRE+'index').set({d:JSON.stringify(r)});
+ if(was&&was.old)for(let i=0;i<was.old.n;i++)await box().doc(PRE+d.id+'-'+was.old.v+'-'+i).delete().catch(()=>{});return{v,n,size:t.length};}
+window.S1={start,boot,publish,get auth(){return auth;},get db(){return db;},lock:()=>tx('readwrite',s=>s.clear()).catch(()=>{})};
 })();

@@ -102,3 +102,13 @@ OGL.NUM=NUM;
 addEventListener('ogl-draw',()=>$$('[data-calc]').forEach(e=>{if(e.firstChild)return;({cut:cut_,two:two_,num:num_})[e.dataset.calc](e);}));
 addEventListener('ogl-draw',()=>{const d=D[OGL.cur];if(!d)return;$$('[data-sim]').forEach(e=>{const c=d.sims&&d.sims[e.dataset.sim];c?walk(e,c):sim(e);});$$('[data-drill]').forEach(e=>{const c=d.drills&&d.drills[e.dataset.drill];c?sort_(e,c):drill(e,d);});});
 })();
+/* ---- arrows between topics: first a short review of the other topic, then the button that goes there, and a way back to the same line ---- */
+(function(){'use strict';const{$,$$,esc}=OGL;let way=[];try{way=JSON.parse(sessionStorage.getItem('s1x-way'))||[];}catch(e){}
+const keep=()=>{try{sessionStorage.setItem('s1x-way',JSON.stringify(way.slice(-8)));}catch(e){}},meta=id=>OGL.IDX.find(x=>x.id===id);
+function pill(){$$('.xbk').forEach(e=>e.remove());const o=way[way.length-1];if(!o||!$('.doc')||OGL.cur!==o.to||!location.hash.startsWith('#/l/'+o.to))return;const e=document.createElement('div');e.className='xbk noann';e.innerHTML=`<a data-back href="${esc(o.h)}">← Back to ${esc(o.n)}</a><button type="button" aria-label="Close">×</button>`;$('a',e).onclick=()=>{way.pop();keep();};$('button',e).onclick=()=>{way=[];keep();e.remove();};document.body.appendChild(e);}
+addEventListener('hashchange',()=>setTimeout(pill,60));
+addEventListener('ogl-draw',()=>{$$('.xr').forEach(e=>{if(e.dataset.on)return;e.dataset.on=1;const[id,sec]=e.dataset.to.split('/'),m=meta(id);if(!m){e.remove();return;}const t=$('b',e).textContent,p=$('p',e).innerHTML,st=(m.s.find(s=>s[0]===sec)||[])[1]||'';
+ e.innerHTML=`<button type="button" class="xb" aria-expanded="false"><i aria-hidden="true">↗</i><span>${esc(t)}</span><small>${esc(m.short)}</small></button><div class="xp" hidden><p>${p}</p><div class="row"><a class="btn sm" href="#/l/${id}/${sec}">Go to ${esc(m.short)}: ${esc(st)}</a><button type="button" class="btn sm gh">Close</button></div></div>`;
+ const b=$('.xb',e),x=$('.xp',e),f=o=>{x.hidden=!o;e.classList.toggle('open',o);b.setAttribute('aria-expanded',o);};b.onclick=()=>f(x.hidden);$('.gh',e).onclick=()=>{f(false);b.focus({preventScroll:true});};
+ $('a',e).onclick=()=>{const c=meta(OGL.cur),s=e.closest('section.s'),q=s&&c.s.find(y=>y[0]===s.dataset.s);way.push({id:c.id,to:id,h:'#/l/'+c.id+(s?'/'+s.dataset.s:''),n:c.short+(q?': '+q[1]:'')});keep();};});pill();});
+})();

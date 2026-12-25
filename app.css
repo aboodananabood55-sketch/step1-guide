@@ -246,3 +246,5 @@ figure.lab{max-width:760px}figure.lab:not(.wide):not(.dr)>img{max-height:560px;w
 
 .mmap .lf,.mmap summary b{overflow-wrap:anywhere}.drill .op{overflow-wrap:break-word;hyphens:auto}
 @media(max-width:600px){.mmap ul{padding-left:14px}}
+.ct input{width:100%;min-width:64px;margin:4px 0;padding:8px;border-radius:9px;border:1.5px solid var(--ln);background:transparent;color:inherit;font:inherit}.sim label{display:block;margin-top:6px}
+.tw table.ct{min-width:0!important;width:100%}@media(max-width:600px){.ct td,.ct th{padding:8px 8px!important;overflow-wrap:anywhere}}
